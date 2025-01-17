@@ -1,9 +1,10 @@
 import sys
-import time
+import json
 
 import pygame
 import requests
 
+from auth import Auth
 import ui
 from background import Background
 from settings import *
@@ -17,13 +18,23 @@ class Menu:
         self.background = Background((self.window_width, self.window_height))
         self.click_sound = pygame.mixer.Sound(f"assets/sounds/slap.wav")
         self.reset_input()
-        self.input_rect = pygame.Rect(self.window_width // 2 - 300, 240, 600, 50)
+        self.input_rect = pygame.Rect(self.window_width // 2 - 300, 180, 600, 50)
         self.border_color = COLORS["buttons"]["default"]
         self.show_leaderboard = False
         self.leaderboard_fetched = False
         self.leaderboard_data = []
         self.show_credits = False
         self.show_settings = False
+        self.show_register = False
+        self.username = ""
+        self.password = ""
+        self.username_active = False
+        self.password_active = False
+        self.username_rect = pygame.Rect(self.window_width // 2 - 300, 180, 600, 50)
+        self.password_rect = pygame.Rect(self.window_width // 2 - 300, 250, 600, 50)
+        self.auth = Auth()
+        self.logged_in_user = None
+        self.check_logged_in_user()
 
     def reset_input(self):
         self.player_name = ""
@@ -31,24 +42,42 @@ class Menu:
 
     def handle_event(self, event):
         if event.type == pygame.MOUSEBUTTONDOWN:
-            if self.input_rect.collidepoint(event.pos):
-                self.input_active = True
+            # Handle username input box
+            if self.username_rect.collidepoint(event.pos):
+                self.username_active = True
+                self.password_active = False
+            # Handle password input box
+            elif self.password_rect.collidepoint(event.pos):
+                self.password_active = True
+                self.username_active = False
             else:
-                self.input_active = False
+                self.username_active = False
+                self.password_active = False
 
-        if event.type == pygame.KEYDOWN and self.input_active:
-            if event.key == pygame.K_RETURN:
-                self.input_active = False
-            elif event.key == pygame.K_BACKSPACE:
-                self.player_name = self.player_name[:-1]
-            elif len(self.player_name) < 15:  # Limit name length
-                if event.unicode.isprintable():  # Only accept printable characters
-                    self.player_name += event.unicode
+        if event.type == pygame.KEYDOWN:
+            if self.username_active:
+                if event.key == pygame.K_RETURN:
+                    self.username_active = False
+                elif event.key == pygame.K_BACKSPACE:
+                    self.username = self.username[:-1]
+                elif len(self.username) < 15:
+                    if event.unicode.isprintable():
+                        self.username += event.unicode
+            elif self.password_active:
+                if event.key == pygame.K_RETURN:
+                    self.password_active = False
+                elif event.key == pygame.K_BACKSPACE:
+                    self.password = self.password[:-1]
+                elif len(self.password) < 20:
+                    if event.unicode.isprintable():
+                        self.password += event.unicode
 
     def draw(self):
         self.background.draw(self.surface)
 
-        if self.show_leaderboard:
+        if self.show_register:
+            return self.draw_register_screen()
+        elif self.show_leaderboard:
             if not self.leaderboard_fetched:
                 response = requests.get("https://ozgeldi.tech/api/isjo")
                 raw = response.json()
@@ -61,6 +90,9 @@ class Menu:
             ui.draw_small_texts(
                 self.surface, self.leaderboard_data, x=self.window_width // 2
             )
+            if ui.back_button(self.surface, 50, 100):
+                self.show_leaderboard = False
+                return "menu"
         elif self.show_credits:
             ui.draw_title_text(self.surface, "Credits", x=self.window_width // 2)
             ui.draw_small_texts(
@@ -73,12 +105,14 @@ class Menu:
                 ],
                 x=self.window_width // 2,
             )
+            if ui.back_button(self.surface, 50, 100):
+                self.show_credits = False
+                return "menu"
         elif self.show_settings:
             ui.draw_title_text(self.surface, "Settings", x=self.window_width // 2)
-
-            # Global declarations at the start
+            
             global MUSIC_ENABLED, FULLSCREEN_MODE
-
+            
             if ui.toggle_button(
                 self.surface,
                 self.window_width // 2 + 50,
@@ -105,7 +139,10 @@ class Menu:
             ):
                 FULLSCREEN_MODE = not FULLSCREEN_MODE
                 self.apply_screen_mode()
-                self.window_width, self.window_height = pygame.display.get_window_size()
+                
+            if ui.back_button(self.surface, 50, 100):
+                self.show_settings = False
+                return "menu"
         else:
             # Draw main menu
             ui.draw_title_text(
@@ -114,114 +151,84 @@ class Menu:
                 x=self.window_width // 2,
             )
 
-            # Draw improved input field
-            pygame.draw.rect(
-                self.surface, self.border_color, self.input_rect, 3, border_radius=10
-            )
-            pygame.draw.rect(
-                self.surface,
-                (255, 255, 255),
-                self.input_rect.inflate(-3, -3),
-                border_radius=10,
-            )
-
-            # Draw text with cursor
-            text_surface = FONTS["small"].render(self.player_name, True, (0, 0, 0))
-            text_rect = text_surface.get_rect(center=self.input_rect.center)
-            self.surface.blit(text_surface, text_rect)
-
-            # Add blinking cursor if input is active
-            if self.input_active and time.time() % 1 > 0.5:  # Blink every 0.5 seconds
-                cursor_x = text_rect.right + 2
-                if not self.player_name:  # Center cursor if no text
-                    cursor_x = self.input_rect.centerx
-                pygame.draw.line(
+            base_y = 200
+            
+            # Show welcome message or register button based on login status
+            if self.logged_in_user:
+                ui.draw_text(
                     self.surface,
-                    (0, 0, 0),
-                    (cursor_x, self.input_rect.centery - 10),
-                    (cursor_x, self.input_rect.centery + 10),
-                    2,
+                    f"hi, {self.logged_in_user}",
+                    (self.window_width // 2, base_y + 30),
+                    COLORS["title"],
+                    font=FONTS["medium"],
+                    pos_mode="center",
+                    shadow=True,
+                    shadow_color=(255, 255, 255)
                 )
+            else:
+                if ui.button(
+                    self.surface,
+                    base_y,
+                    "Register",
+                    click_sound=self.click_sound,
+                    pos_x=self.window_width
+                ):
+                    self.show_register = True
+                    return None
 
-            # Draw input label
-            ui.draw_text(
-                self.surface,
-                "Enter your name:",
-                (self.window_width // 2, 220),
-                COLORS["title"],
-                font=FONTS["small"],
-                pos_mode="center",
-            )
-
-    def update(self):
-        self.border_color = (
-            COLORS["buttons"]["second"]
-            if self.input_active
-            else COLORS["buttons"]["default"]
-        )
-        self.draw()
-
-        if self.show_leaderboard:
-            if ui.back_button(self.surface, 50, 100):
-                self.show_leaderboard = False
-                return "menu"
-        elif self.show_credits:
-            if ui.back_button(self.surface, 50, 100):
-                self.show_credits = False
-                return "menu"
-        elif self.show_settings:
-            if ui.back_button(self.surface, 50, 100):
-                self.show_settings = False
-                return "menu"
-        else:
-            # Only enable the Start button if there's a username
             if ui.button(
                 self.surface,
-                320,
+                base_y + BUTTONS_SIZES[1] * 1.25,
                 "Start",
-                click_sound=self.click_sound if self.player_name.strip() else None,
+                click_sound=self.click_sound if self.logged_in_user.strip() else None,
                 pos_x=self.window_width,
-                disabled=not self.player_name.strip(),
+                disabled=not self.logged_in_user.strip(),
             ):
-                self.game.player_name = self.player_name
+                self.game.player_name = self.logged_in_user
                 return "game"
 
             if ui.button(
                 self.surface,
-                320 + BUTTONS_SIZES[1] * 1.25,
+                base_y + BUTTONS_SIZES[1] * 2.5,
                 "Leaderboard",
                 click_sound=self.click_sound,
                 pos_x=self.window_width,
             ):
                 self.show_leaderboard = True
+                return None
 
             if ui.button(
                 self.surface,
-                320 + BUTTONS_SIZES[1] * 2.5,
+                base_y + BUTTONS_SIZES[1] * 3.75,
                 "Credits",
                 click_sound=self.click_sound,
                 pos_x=self.window_width,
             ):
                 self.show_credits = True
+                return None
 
             if ui.button(
                 self.surface,
-                320 + BUTTONS_SIZES[1] * 3.75,
+                base_y + BUTTONS_SIZES[1] * 5,
                 "Settings",
                 click_sound=self.click_sound,
                 pos_x=self.window_width,
             ):
                 self.show_settings = True
+                return None
 
             if ui.button(
                 self.surface,
-                320 + BUTTONS_SIZES[1] * 5,
+                base_y + BUTTONS_SIZES[1] * 6.25,
                 "Quit",
                 click_sound=self.click_sound,
                 pos_x=self.window_width,
             ):
                 pygame.quit()
                 sys.exit()
+
+    def update(self):
+        return self.draw()
 
     def apply_screen_mode(self):
         global FULLSCREEN_MODE
@@ -261,3 +268,63 @@ class Menu:
                 self.game.background = Background(
                     (self.window_width, self.window_height)
                 )
+
+    def draw_register_screen(self):
+        # Draw title
+        ui.draw_title_text(self.surface, "Register", x=self.window_width // 2)
+        
+        # Draw username input
+        ui.input_field(
+            self.surface,
+            self.username,
+            self.username_rect,
+            self.username_active,
+            label="Username:"
+        )
+        
+        # Draw password input (show asterisks instead of actual characters)
+        ui.input_field(
+            self.surface,
+            "*" * len(self.password),
+            self.password_rect,
+            self.password_active,
+            label="Password:"
+        )
+        
+        # Draw back button
+        if ui.back_button(self.surface, 50, 100):
+            self.show_register = False
+            self.username = ""
+            self.password = ""
+            return "menu"
+        
+        # Draw submit button
+        base_y = 350
+        if ui.button(
+            self.surface,
+            base_y,
+            "Submit",
+            click_sound=self.click_sound,
+            pos_x=self.window_width,
+            disabled=not (self.username.strip() and self.password.strip())
+        ):
+            success, message = self.auth.register(self.username, self.password)
+            if success:
+                self.show_register = False
+                self.username = ""
+                self.password = ""
+                self.check_logged_in_user()
+                return "menu"
+            else:
+                print(f"Registration failed: {message}")
+
+    def check_logged_in_user(self):
+        """Check if there's a user in accounts.json"""
+        try:
+            with open(self.auth.accounts_file, 'r') as f:
+                accounts = json.load(f)
+                if accounts:
+                    # Get the first user from accounts
+                    self.logged_in_user = list(accounts.keys())[0]
+        except (FileNotFoundError, json.JSONDecodeError, IndexError):
+            self.logged_in_user = None
