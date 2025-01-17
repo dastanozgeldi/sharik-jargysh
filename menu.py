@@ -71,8 +71,8 @@ class Menu:
                 elif len(self.password) < 20:
                     if event.unicode.isprintable():
                         self.password += event.unicode
-
-    def draw(self):
+        
+    def update(self):
         self.background.draw(self.surface)
 
         if self.show_register:
@@ -227,8 +227,6 @@ class Menu:
                 pygame.quit()
                 sys.exit()
 
-    def update(self):
-        return self.draw()
 
     def apply_screen_mode(self):
         global FULLSCREEN_MODE
