@@ -30,10 +30,10 @@ class Menu:
         self.password = ""
         self.username_active = False
         self.password_active = False
-        self.username_rect = pygame.Rect(self.window_width // 2 - 300, 180, 600, 50)
-        self.password_rect = pygame.Rect(self.window_width // 2 - 300, 250, 600, 50)
+        self.username_rect = pygame.Rect(self.window_width // 2 - 300, 200, 600, 50)
+        self.password_rect = pygame.Rect(self.window_width // 2 - 300, 300, 600, 50)
         self.auth = Auth()
-        self.logged_in_user = None
+        self.logged_in_user = ""
         self.check_logged_in_user()
 
     def reset_input(self):
@@ -270,6 +270,13 @@ class Menu:
     def draw_register_screen(self):
         # Draw title
         ui.draw_title_text(self.surface, "Register", x=self.window_width // 2)
+
+        # Draw back button
+        if ui.back_button(self.surface, 50, 100):
+            self.show_register = False
+            self.username = ""
+            self.password = ""
+            return "menu"
         
         # Draw username input
         ui.input_field(
@@ -289,18 +296,10 @@ class Menu:
             label="Password:"
         )
         
-        # Draw back button
-        if ui.back_button(self.surface, 50, 100):
-            self.show_register = False
-            self.username = ""
-            self.password = ""
-            return "menu"
-        
         # Draw submit button
-        base_y = 350
         if ui.button(
             self.surface,
-            base_y,
+            380,
             "Submit",
             click_sound=self.click_sound,
             pos_x=self.window_width,
@@ -325,4 +324,4 @@ class Menu:
                     # Get the first user from accounts
                     self.logged_in_user = list(accounts.keys())[0]
         except (FileNotFoundError, json.JSONDecodeError, IndexError):
-            self.logged_in_user = None
+            self.logged_in_user = ""
