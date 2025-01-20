@@ -215,14 +215,26 @@ class Game:
             ):
                 self.paused = False
                 return None
-
+            
             if ui.button(
                 self.surface,
                 400 + BUTTONS_SIZES[1] * 1.25,
+                "Play Again",
+                click_sound=self.sounds["slap"],
+                pos_x=self.window_size[0],
+            ):
+                self.paused = False
+                self.reset()
+                return None
+
+            if ui.button(
+                self.surface,
+                400 + BUTTONS_SIZES[1] * 2.5,
                 "Main Menu",
                 click_sound=self.sounds["slap"],
                 pos_x=self.window_size[0],
             ):
+                self.paused = False
                 self.menu.reset_input()
                 return "menu"
 
