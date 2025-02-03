@@ -5,23 +5,26 @@ import pygame
 import requests
 
 from auth import Auth
+from slider import Slider
 import ui
 from background import Background
 from settings import *
+from version import VERSION
 
 
 class Menu:
-    def __init__(self, surface, game):
+    def __init__(self, surface, game, volume_slider: Slider):
         self.window_width, self.window_height = pygame.display.get_window_size()
         self.surface = surface
         self.game = game
+        self.volume_slider = volume_slider
         self.background = Background((self.window_width, self.window_height))
         self.click_sound = pygame.mixer.Sound(f"assets/sounds/slap.wav")
         self.reset_input()
         self.input_rect = pygame.Rect(self.window_width // 2 - 300, 180, 600, 50)
         self.border_color = COLORS["buttons"]["default"]
         self.show_leaderboard = False
-        self.leaderboard_fetched = False
+        self.leaderboard_requested = False
         self.leaderboard_data = []
         self.show_credits = False
         self.show_settings = False
@@ -75,20 +78,29 @@ class Menu:
     def update(self):
         self.background.draw(self.surface)
 
+        ui.draw_text(
+            self.surface,
+            f"version {VERSION}",
+            (120, self.window_height - 30),
+            (255, 255, 255),
+            FONTS["small"],
+            "center"
+        )
+
         if self.show_register:
             return self.draw_register_screen()
         elif self.show_leaderboard:
-            if not self.leaderboard_fetched:
+            if not self.leaderboard_requested:
+                self.leaderboard_requested = True
                 response = requests.get("https://ozgeldi.tech/api/isjo")
                 raw = response.json()
-                self.leaderboard_fetched = True
                 self.leaderboard_data = [
                     f"{index + 1}. {item['player_name']}: {item['score']}"
                     for index, item in enumerate(raw["data"])
                 ]
             ui.draw_title_text(self.surface, "Leaderboard", x=self.window_width // 2)
             ui.draw_small_texts(
-                self.surface, self.leaderboard_data, x=self.window_width // 2
+                self.surface, self.leaderboard_data, x=self.window_width // 2, draw_bg=True
             )
             if ui.back_button(self.surface, 50, 100):
                 self.show_leaderboard = False
@@ -102,6 +114,7 @@ class Menu:
                     "Alikhan Shikhiyev",
                     "Aizhan Abisheva",
                     "Alikhan Makhan",
+                    "Akhan Zhussip",
                 ],
                 x=self.window_width // 2,
             )
@@ -109,6 +122,8 @@ class Menu:
                 self.show_credits = False
                 return "menu"
         elif self.show_settings:
+            self.volume_slider.draw(self.window_width // 2 + 50, 300, 0.5)
+
             ui.draw_title_text(self.surface, "Settings", x=self.window_width // 2)
             
             global MUSIC_ENABLED, FULLSCREEN_MODE
@@ -131,7 +146,7 @@ class Menu:
             if ui.toggle_button(
                 self.surface,
                 self.window_width // 2 + 50,
-                300,
+                350,
                 60,
                 30,
                 FULLSCREEN_MODE,

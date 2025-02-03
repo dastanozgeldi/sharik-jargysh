@@ -109,21 +109,27 @@ def back_button(surface, pos_x, pos_y):
         return True
 
 
-def draw_title_text(surface, text: str, *, color=None, x: int, y: int = None):
+def draw_title_text(surface, text: str, *, color=None, shadow=True, x: int, y: int = None):
     return draw_text(
         surface,
         text,
         (x, y if y else 120),
         color if color else COLORS["title"],
         font=FONTS["big"],
-        shadow=True,
+        shadow=shadow,
         shadow_color=(255, 255, 255),
         pos_mode="center",
     )
 
 
-def draw_small_texts(surface, texts: list[str], *, x: int, starting_y: int = None):
+def draw_small_texts(surface, texts: list[str], *, x: int, starting_y: int = None, draw_bg=False):
     y = starting_y if starting_y else 200
+
+    if draw_bg:
+        w, h = 500, len(texts) * 40 + 30
+        bg = pygame.Rect(x - w // 2, y - 30, w, h)
+        pygame.draw.rect(surface, 'white', bg)
+
     for index, text in enumerate(texts):
         draw_text(
             surface,
@@ -131,8 +137,8 @@ def draw_small_texts(surface, texts: list[str], *, x: int, starting_y: int = Non
             (x, y + index * 40),
             COLORS["title"],
             font=FONTS["small"],
-            shadow=True,
-            shadow_color=(255, 255, 255),
+            # shadow=True,
+            # shadow_color=(255, 255, 255),
             pos_mode="center",
         )
 
