@@ -1,4 +1,5 @@
 import pygame
+import time
 
 import image
 from settings import *
@@ -108,21 +109,27 @@ def back_button(surface, pos_x, pos_y):
         return True
 
 
-def draw_title_text(surface, text: str, *, color=None, x: int, y: int = None):
+def draw_title_text(surface, text: str, *, color=None, shadow=True, x: int, y: int = None):
     return draw_text(
         surface,
         text,
         (x, y if y else 120),
         color if color else COLORS["title"],
         font=FONTS["big"],
-        shadow=True,
+        shadow=shadow,
         shadow_color=(255, 255, 255),
         pos_mode="center",
     )
 
 
-def draw_small_texts(surface, texts: list[str], *, x: int, starting_y: int = None):
+def draw_small_texts(surface, texts: list[str], *, x: int, starting_y: int = None, draw_bg=False):
     y = starting_y if starting_y else 200
+
+    if draw_bg:
+        w, h = 500, len(texts) * 40 + 30
+        bg = pygame.Rect(x - w // 2, y - 30, w, h)
+        pygame.draw.rect(surface, 'white', bg)
+
     for index, text in enumerate(texts):
         draw_text(
             surface,
@@ -130,8 +137,8 @@ def draw_small_texts(surface, texts: list[str], *, x: int, starting_y: int = Non
             (x, y + index * 40),
             COLORS["title"],
             font=FONTS["small"],
-            shadow=True,
-            shadow_color=(255, 255, 255),
+            # shadow=True,
+            # shadow_color=(255, 255, 255),
             pos_mode="center",
         )
 
@@ -184,3 +191,79 @@ def toggle_button(surface, x, y, width, height, is_active, text=None):
         _last_toggle_time = current_time
         return True
     return False
+
+
+def input_field(
+    surface,
+    text,
+    input_rect,
+    active,
+    font=FONTS["small"],
+    border_color_active=COLORS["buttons"]["second"],
+    border_color_inactive=COLORS["buttons"]["default"],
+    label=None
+):
+    """
+    Draw an input field with optional label
+    
+    Args:
+        surface: Pygame surface to draw on
+        text: Current text in the input
+        input_rect: Pygame Rect defining the input field boundaries
+        active: Boolean indicating if input is currently selected
+        font: Font to use for text
+        border_color_active: Color of border when input is active
+        border_color_inactive: Color of border when input is inactive
+        label: Optional label text to display above input field
+    
+    Returns:
+        The input rect for collision detection
+    """
+    # Draw border with appropriate color
+    border_color = border_color_active if active else border_color_inactive
+    pygame.draw.rect(
+        surface,
+        border_color,
+        input_rect,
+        3,
+        border_radius=10
+    )
+    
+    # Draw white background
+    pygame.draw.rect(
+        surface,
+        (255, 255, 255),
+        input_rect.inflate(-3, -3),
+        border_radius=10
+    )
+
+    # Draw input label if provided
+    if label:
+        draw_text(
+            surface,
+            label,
+            (input_rect.centerx, input_rect.y - 20),
+            COLORS["title"],
+            font=font,
+            pos_mode="center"
+        )
+
+    # Draw text
+    text_surface = font.render(text, True, (0, 0, 0))
+    text_rect = text_surface.get_rect(center=input_rect.center)
+    surface.blit(text_surface, text_rect)
+
+    # Add blinking cursor if input is active
+    if active and time.time() % 1 > 0.5:  # Blink every 0.5 seconds
+        cursor_x = text_rect.right + 2
+        if not text:  # Center cursor if no text
+            cursor_x = input_rect.centerx
+        pygame.draw.line(
+            surface,
+            (0, 0, 0),
+            (cursor_x, input_rect.centery - 10),
+            (cursor_x, input_rect.centery + 10),
+            2
+        )
+
+    return input_rect

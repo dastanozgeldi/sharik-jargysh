@@ -72,7 +72,6 @@ class Game:
         self.hand.rect.center = (x, y)
 
     def draw(self):
-        # draw the background
         self.background.draw(self.surface)
 
         # Convert camera frame to Pygame surface and draw it
@@ -98,20 +97,18 @@ class Game:
             shadow=True,
             shadow_color=(255, 255, 255),
         )
-        # draw the time left
-        timer_text_color = (
-            (160, 40, 0) if self.time_left < 5 else COLORS["timer"]
-        )  # change the text color if less than 5 s left
+
+        timer_text_color = (160, 40, 0) if self.time_left < 5 else COLORS["timer"]
         ui.draw_text(
             self.surface,
             f"Time left : {self.time_left}",
-            (self.window_size[0] // 2, 5),
+            (self.window_size[0] // 2, 30),
             timer_text_color,
             shadow=True,
             shadow_color=(255, 255, 255),
+            pos_mode="center",
         )
 
-        # Draw game over screen if time is up
         if self.time_left <= 0:
             if not self.score_saved:
                 self.update_scores(self.score)
@@ -120,24 +117,21 @@ class Game:
             blurred = self.create_blur_surface(self.surface.copy())
             self.surface.blit(blurred, (0, 0))
 
-            # Draw Game Over title
             ui.draw_title_text(
                 self.surface,
                 "GAME OVER",
                 color="white",
+                shadow=False,
                 x=self.window_size[0] // 2,
                 y=250,
             )
 
-            # Draw final score
             ui.draw_text(
                 self.surface,
                 f"Final Score: {self.score}",
-                (self.window_size[0] // 2, 350),
+                (self.window_size[0] // 2, 320),
                 "white",
                 pos_mode="center",
-                shadow=True,
-                shadow_color=(255, 255, 255),
             )
 
     def game_time_update(self):
@@ -215,14 +209,26 @@ class Game:
             ):
                 self.paused = False
                 return None
-
+            
             if ui.button(
                 self.surface,
                 400 + BUTTONS_SIZES[1] * 1.25,
+                "Play Again",
+                click_sound=self.sounds["slap"],
+                pos_x=self.window_size[0],
+            ):
+                self.paused = False
+                self.reset()
+                return None
+
+            if ui.button(
+                self.surface,
+                400 + BUTTONS_SIZES[1] * 2.5,
                 "Main Menu",
                 click_sound=self.sounds["slap"],
                 pos_x=self.window_size[0],
             ):
+                self.paused = False
                 self.menu.reset_input()
                 return "menu"
 
@@ -244,7 +250,7 @@ class Game:
             # Add Play Again button
             if ui.button(
                 self.surface,
-                450,
+                380,
                 "Play Again",
                 click_sound=self.sounds["slap"],
                 pos_x=self.window_size[0],
@@ -254,7 +260,7 @@ class Game:
 
             if ui.button(
                 self.surface,
-                550,
+                380 + BUTTONS_SIZES[1] * 1.25,
                 "Main Menu",
                 click_sound=self.sounds["slap"],
                 pos_x=self.window_size[0],
